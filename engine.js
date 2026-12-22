@@ -528,8 +528,14 @@
 
   /** Read a puzzle typed or pasted as text: digits for numbers, and 0 . - _ * or spaces between them for blanks. */
   function parse(text, size) {
-    // Drop divider lines such as +---+---+, then the bars between boxes.
-    const rows = String(text).split(/\r?\n/).filter((line) => /[0-9]/.test(line) || !/^[\s\-+|=]+$/.test(line));
+    const lines = String(text).split(/\r?\n/);
+    // Drop divider lines such as +---+---+, then the bars between boxes. If that leaves
+    // too few squares, the lines of - or spaces were empty rows, not dividers.
+    const noDividers = lines.filter((line) => /[0-9]/.test(line) || !/^[\s\-+|=]+$/.test(line));
+    return readSquares(noDividers, size) || readSquares(lines, size);
+  }
+
+  function readSquares(rows, size) {
     const chars = rows.join("").replace(/[\t|+]/g, "").split("").filter((ch) => /[0-9.\-_*xX ]/.test(ch));
     // Spaces only count as blanks when nothing else marks them.
     const marks = chars.some((ch) => /[0.\-_*xX]/.test(ch)) ? chars.filter((ch) => ch !== " ") : chars;

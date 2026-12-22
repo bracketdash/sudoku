@@ -50,6 +50,7 @@ eq("zeros, dashes and line breaks", S.parse("10-0\n0200\n00_3\n000*", 4), [1, 0,
 eq("spaces as blanks when nothing else marks them", S.parse("1   2   3   4   ", 4), [1, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0, 4, 0, 0, 0]);
 eq("spaces between marks are ignored", S.parse("1 . . . 2 . . . 3 . . . 4 . . .", 4), [1, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0, 4, 0, 0, 0]);
 eq("a grid drawn with bars", S.parse("|1.|..|\n|..|2.|\n+--+--+\n|..|.3|\n|4.|..|", 4), [1, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 3, 4, 0, 0, 0]);
+eq("a row of dashes between numbers can be an empty row", S.parse("1--2\n----\n3---\n---4", 4), [1, 0, 0, 2, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 4]);
 eq("the wrong length", S.parse("123", 4), null);
 eq("a number too big for the board", S.parse("5...............", 4), null);
 

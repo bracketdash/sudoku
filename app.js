@@ -87,7 +87,6 @@
       el.type = "button";
       el.className = "ps-cell cell";
       el.dataset.cell = c;
-      el.setAttribute("role", "gridcell");
       el.style.gridRow = r + Math.floor(r / L.boxH) + 1;
       el.style.gridColumn = k + Math.floor(k / L.boxW) + 1;
       el.classList.toggle("on-diagonal", onDiagonal.has(c));
