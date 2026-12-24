@@ -289,6 +289,17 @@ check("and stops where the techniques run out", !S.logicSolve(L9, HARD).solved &
   check("advice for a hard puzzle is quick", Date.now() - t < 500, Date.now() - t);
 }
 
+/* ---------- a puzzle too open to try every number in ---------- */
+{
+  // An Example with both extra rules on: the plain search runs out of tries, but the techniques walk through it.
+  const rules = { size: 9, diagonal: true, windows: true }, L = S.layout(9, rules);
+  let s = S.normalize({ ...rules, grid: S.parse("000000400500000000000510000700000600030000010001000008000024000000000004009000000", 9) });
+  check("the plain search gives up on it", S.solve(L, s.grid, { limit: 2 }).gaveUp);
+  let n = 0;
+  for (let a = S.analyze(s); a.mode === "hint"; a = S.analyze(s), n++) s = S.normalize({ ...s, grid: s.grid.map((v, c) => (c === a.hint.cell ? a.hint.digit : v)) });
+  check("the hints still see it through", S.analyze(s).mode === "solved" && valid(L, s.grid), n);
+}
+
 /* ---------- saving ---------- */
 {
   eq("nothing saved", S.normalize(null), { size: 9, diagonal: false, windows: false, grid: S.emptyGrid(L9), by: S.emptyGrid(L9) });

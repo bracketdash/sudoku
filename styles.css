@@ -156,8 +156,14 @@
 
 /* ---------- the advice ---------- */
 
+#doing { margin-top: var(--ps-space-4); }
+#fill { min-width: 150px; }
+
+/* Room for a hint with a couple of steps, so nothing below jumps about while it plays. */
+.advice.steady { min-height: 170px; }
+
 .advice {
-  margin-top: var(--ps-space-5);
+  margin-top: var(--ps-space-3);
 }
 
 .advice .why {
@@ -183,22 +189,8 @@
   margin-top: var(--ps-space-1);
 }
 
-.steps[hidden],
-.actions[hidden] {
+.steps[hidden] {
   display: none;
-}
-
-.actions {
-  border-top: 1px solid color-mix(in srgb, var(--ps-accent) 20%, transparent);
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--ps-space-2);
-  margin-top: var(--ps-space-3);
-  padding-top: var(--ps-space-3);
-}
-
-.actions > .ps-btn--primary {
-  flex: 1 1 auto;
 }
 
 /* ---------- rules and tools ---------- */
@@ -220,7 +212,12 @@
   text-align: center;
 }
 
-/* Larger screens: the advice sits beside the board, so it starts at the top of its pane. */
+/* Larger screens: the buttons and the advice sit beside the board, so they start at the top of their pane. */
 @media (min-width: 960px) {
-  .ps-pane > .advice { margin-top: 0; }
+  #doing { margin-top: 0; }
 }
+
+/* The Auto button (autoplay.js). */
+.autoplay { align-items: center; display: inline-flex; gap: 6px; justify-content: center; }
+.autoplay svg { fill: currentColor; height: 16px; width: 16px; }
+.autoplay[aria-pressed="false"] .stop, .autoplay[aria-pressed="true"] .go { display: none; }

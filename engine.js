@@ -501,8 +501,14 @@
       const kinds = [...new Set(L.units.map((u) => (u.kind === "window" ? "shaded box" : u.kind)))];
       return { ...base, mode: "solved", title: `Every ${list(kinds, "and")} is complete.` };
     }
-    const r = solve(L, grid, { limit: 2 });
-    if (r.gaveUp) return { ...base, mode: "unknown" };
+    let r = solve(L, grid, { limit: 2 });
+    if (r.gaveUp) {
+      // With few numbers and extra rules, trying them all can take too long where the techniques
+      // walk straight through. What they reach is forced, so it's the only answer.
+      const by = logicSolve(L, grid);
+      if (!by.solved) return { ...base, mode: "unknown" };
+      r = { count: 1, solution: by.grid };
+    }
     if (!r.count) {
       const s = suspects(L, grid, state.by);
       return { ...base, mode: "none", suspects: s.length <= 6 ? s : [] };

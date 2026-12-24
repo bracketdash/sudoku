@@ -12,7 +12,6 @@
   const answerEl = $("answer");
   const stepsEl = $("steps");
   const whyEl = $("why");
-  const actionsEl = $("actions");
   const sizesEl = $("sizes");
   const diagonalEl = $("diagonal");
   const windowsEl = $("windows");
@@ -22,6 +21,7 @@
   let history = Playset.store.history(HISTORY_LIMIT); // earlier states, for Undo
   let analysis = null;   // S.analyze(state)
   let selected = 0;      // the square the number pad types into
+  let again = false;     // Auto goes on to another puzzle
 
   /* ---------- saving ---------- */
 
@@ -32,11 +32,12 @@
       state = S.normalize(saved.state);
       history = Playset.store.history(HISTORY_LIMIT, saved.history, S.normalize);
       candsEl.checked = !!saved.showCandidates;
+      again = saved.again === true;
     } catch (e) { /* a broken save starts fresh */ }
   }
 
   function save() {
-    Playset.store.write(STORAGE_KEY, { state, history: history.list, showCandidates: candsEl.checked }); // private mode or full: carry on
+    Playset.store.write(STORAGE_KEY, { state, history: history.list, showCandidates: candsEl.checked, again }); // private mode or full: carry on
   }
 
   /** Replace the state, keeping the old one for Undo. */
@@ -164,7 +165,7 @@
 
   /* ---------- the advice ---------- */
 
-  function show(answer, why, { steps = [], actions = false, trouble = false } = {}) {
+  function show(answer, why, { steps = [], trouble = false } = {}) {
     answerEl.textContent = answer;
     whyEl.textContent = why;
     stepsEl.textContent = "";
@@ -174,7 +175,6 @@
       stepsEl.appendChild(li);
     });
     stepsEl.hidden = !steps.length;
-    actionsEl.hidden = !actions;
     adviceEl.classList.toggle("trouble", trouble);
   }
 
@@ -205,10 +205,14 @@
         show("Solved!", a.title);
         break;
       default:
-        show(a.words.answer, a.words.why, { steps: a.words.steps, actions: true });
-        $("fill").textContent = `Fill in the ${a.hint.digit}`;
+        show(a.words.answer, a.words.why, { steps: a.words.steps });
     }
-    $("example").classList.toggle("ps-btn--primary", a.mode === "empty" || a.mode === "solved");
+    const ready = a.mode === "hint";
+    $("fill").textContent = ready ? `Fill in the ${a.hint.digit}` : a.mode === "solved" ? "Solved" : "Fill it in";
+    $("fill").disabled = !ready || auto.on;
+    $("solve-all").disabled = !ready;
+    adviceEl.classList.toggle("steady", auto.on);
+    adviceEl.setAttribute("aria-live", auto.on ? "off" : "polite");
   }
 
   /* ---------- the controls ---------- */
@@ -219,6 +223,7 @@
     windowsEl.checked = state.windows;
     $("windows-row").hidden = state.size !== 9;
     document.querySelectorAll(".range").forEach((el) => { el.textContent = `1 to ${state.size}`; });
+    $("again").checked = again;
     $("undo").disabled = !history.length;
     $("clear").disabled = !state.grid.some(Boolean);
   }
@@ -229,13 +234,14 @@
     renderBoard();
     renderAdvice();
     renderControls();
-    save();
+    if (!auto.on || analysis.mode === "solved") save(); // (it saves when it stops, too)
     window.SudokuApp.analysis = analysis;
   }
 
   boardEl.addEventListener("click", (e) => {
     const el = e.target.closest(".cell");
     if (!el) return;
+    auto.stop();
     selected = Number(el.dataset.cell);
     renderBoard();
   });
@@ -243,10 +249,11 @@
   padEl.addEventListener("click", (e) => {
     const b = e.target.closest(".ps-key");
     if (!b) return;
+    auto.stop();
     put(selected, Number(b.dataset.digit));
   });
 
-  $("fill").addEventListener("click", () => {
+  function fill() {
     if (analysis.mode !== "hint") return;
     const { cell, digit } = analysis.hint;
     const grid = state.grid.slice(), by = state.by.slice();
@@ -254,9 +261,41 @@
     by[cell] = 1;
     selected = cell;
     change(withGrid(grid, by));
+  }
+  $("fill").addEventListener("click", fill);
+
+  function example() {
+    const grid = S.generate(state.size, state);
+    selected = grid.indexOf(0);
+    change({ ...state, grid, by: null });
+  }
+
+  let next = 0;
+  const auto = Autoplay($("auto"), {
+    rate: () => window.AnimationSpeed?.rate() ?? 1,
+    step() {
+      if (analysis.mode !== "hint") return undefined; // something's wrong with the puzzle: the advice says what
+      fill();
+      if (analysis.mode !== "solved") return 420;
+      if (again) {
+        clearTimeout(next);
+        next = setTimeout(function go() {
+          if (document.querySelector("dialog[open]")) { next = setTimeout(go, 500); return; }
+          example();
+          auto.start();
+        }, 2600);
+      }
+      return undefined;
+    },
+    onChange(on) {
+      if (on) clearTimeout(next); // (it also stops by itself at the end, with the next one on its way)
+      if (on && (analysis.mode === "empty" || analysis.mode === "solved")) example();
+      else update();
+    },
   });
 
   $("solve-all").addEventListener("click", () => {
+    auto.stop();
     if (analysis.mode !== "hint") return;
     const grid = state.grid.slice(), by = state.by.slice();
     analysis.solution.forEach((v, c) => { if (!grid[c]) { grid[c] = v; by[c] = 1; } });
@@ -266,31 +305,35 @@
   sizesEl.addEventListener("click", (e) => {
     const b = e.target.closest("button");
     if (!b || Number(b.dataset.size) === state.size) return;
+    clearTimeout(next);
     selected = 0;
     change({ ...state, size: Number(b.dataset.size), grid: null, by: null });
+    if (auto.on) example();
   });
 
-  diagonalEl.addEventListener("change", () => change({ ...state, diagonal: diagonalEl.checked }));
-  windowsEl.addEventListener("change", () => change({ ...state, windows: windowsEl.checked }));
+  diagonalEl.addEventListener("change", () => { change({ ...state, diagonal: diagonalEl.checked }); if (auto.on) example(); });
+  windowsEl.addEventListener("change", () => { change({ ...state, windows: windowsEl.checked }); if (auto.on) example(); });
+  $("again").addEventListener("change", (e) => { again = e.target.checked; if (!again) clearTimeout(next); save(); });
+  addEventListener("pagehide", save);
   candsEl.addEventListener("change", () => { renderBoard(); save(); });
 
   $("undo").addEventListener("click", () => {
     if (!history.canUndo()) return;
+    clearTimeout(next);
+    auto.stop();
     state = history.undo();
     if (selected >= state.grid.length) selected = 0;
     update();
   });
 
   $("clear").addEventListener("click", () => {
+    clearTimeout(next);
+    auto.stop();
     selected = 0;
     change({ ...state, grid: null, by: null });
   });
 
-  $("example").addEventListener("click", () => {
-    const grid = S.generate(state.size, state);
-    selected = grid.indexOf(0);
-    change({ ...state, grid, by: null });
-  });
+  $("example").addEventListener("click", () => { clearTimeout(next); example(); });
 
   /* ---------- keyboard and pasting ---------- */
 
@@ -305,9 +348,10 @@
       e.preventDefault();
       return;
     }
-    if (/^[1-9]$/.test(e.key) && Number(e.key) <= state.size) { put(selected, Number(e.key)); e.preventDefault(); return; }
+    if (/^[1-9]$/.test(e.key) && Number(e.key) <= state.size) { auto.stop(); put(selected, Number(e.key)); e.preventDefault(); return; }
     if (["0", ".", " ", "Backspace", "Delete"].includes(e.key)) {
       if (e.key === " " && e.target.closest && e.target.closest("button:not(.cell)")) return;
+      auto.stop();
       put(selected, 0);
       e.preventDefault();
     }
@@ -319,6 +363,7 @@
       const grid = S.parse(text, size);
       if (grid) {
         e.preventDefault();
+        auto.stop();
         selected = 0;
         change({ ...state, size, grid, by: null });
         return;
@@ -326,7 +371,7 @@
     }
   });
 
-  window.SudokuApp = { STORAGE_KEY, get state() { return state; }, get selected() { return selected; }, analysis: null };
+  window.SudokuApp = { STORAGE_KEY, get state() { return state; }, get selected() { return selected; }, analysis: null, auto };
   load();
   update();
 })();
