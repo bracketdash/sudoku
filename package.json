@@ -3,7 +3,8 @@
   "private": true,
   "description": "Stuck on a sudoku? Type it in for the next step and why, or the whole answer. Classic, mini, diagonal and Windoku.",
   "scripts": {
-    "test": "node --test"
+    "test": "node --test",
+    "stamp": "node tools/stamp.js"
   },
   "devDependencies": {
     "playset": "^1.1.2"
