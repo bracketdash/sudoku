@@ -270,29 +270,35 @@
     change({ ...state, grid, by: null });
   }
 
-  let next = 0;
-  const auto = Autoplay($("auto"), {
+  const auto = Playset.autoplay($("auto"), {
     rate: () => window.AnimationSpeed?.rate() ?? 1,
     step() {
       if (analysis.mode !== "hint") return undefined; // something's wrong with the puzzle: the advice says what
       fill();
-      if (analysis.mode !== "solved") return 420;
-      if (again) {
-        clearTimeout(next);
-        next = setTimeout(function go() {
-          if (document.querySelector("dialog[open]")) { next = setTimeout(go, 500); return; }
-          example();
-          auto.start();
-        }, 2600);
-      }
-      return undefined;
+      return analysis.mode === "solved" ? undefined : 420;
     },
+    again: () => again && analysis.mode === "solved",
+    restart: example,
+    pause: 2600,
     onChange(on) {
-      if (on) clearTimeout(next); // (it also stops by itself at the end, with the next one on its way)
       if (on && (analysis.mode === "empty" || analysis.mode === "solved")) example();
       else update();
     },
   });
+
+  /** Change to another puzzle; Auto, if it's on, carries on with it. */
+  function renew(change) {
+    const on = auto.on;
+    auto.stop();
+    change();
+    if (on) auto.start();
+  }
+
+  /** Other rules or another size: Auto, if it's on, takes a new puzzle that fits them. */
+  const setRules = (rules) => {
+    const on = auto.on;
+    renew(() => { change({ ...state, ...rules }); if (on) example(); });
+  };
 
   $("solve-all").addEventListener("click", () => {
     auto.stop();
@@ -305,21 +311,18 @@
   sizesEl.addEventListener("click", (e) => {
     const b = e.target.closest("button");
     if (!b || Number(b.dataset.size) === state.size) return;
-    clearTimeout(next);
     selected = 0;
-    change({ ...state, size: Number(b.dataset.size), grid: null, by: null });
-    if (auto.on) example();
+    setRules({ size: Number(b.dataset.size), grid: null, by: null });
   });
 
-  diagonalEl.addEventListener("change", () => { change({ ...state, diagonal: diagonalEl.checked }); if (auto.on) example(); });
-  windowsEl.addEventListener("change", () => { change({ ...state, windows: windowsEl.checked }); if (auto.on) example(); });
-  $("again").addEventListener("change", (e) => { again = e.target.checked; if (!again) clearTimeout(next); save(); });
+  diagonalEl.addEventListener("change", () => setRules({ diagonal: diagonalEl.checked }));
+  windowsEl.addEventListener("change", () => setRules({ windows: windowsEl.checked }));
+  $("again").addEventListener("change", (e) => { again = e.target.checked; save(); });
   addEventListener("pagehide", save);
   candsEl.addEventListener("change", () => { renderBoard(); save(); });
 
   $("undo").addEventListener("click", () => {
     if (!history.canUndo()) return;
-    clearTimeout(next);
     auto.stop();
     state = history.undo();
     if (selected >= state.grid.length) selected = 0;
@@ -327,13 +330,12 @@
   });
 
   $("clear").addEventListener("click", () => {
-    clearTimeout(next);
     auto.stop();
     selected = 0;
     change({ ...state, grid: null, by: null });
   });
 
-  $("example").addEventListener("click", () => { clearTimeout(next); example(); });
+  $("example").addEventListener("click", () => renew(example));
 
   /* ---------- keyboard and pasting ---------- */
 
