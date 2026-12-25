@@ -45,7 +45,7 @@
 .cell.in-window { background: color-mix(in srgb, var(--ps-warning) 22%, var(--tint)); }
 .cell.on-diagonal.in-window { background: color-mix(in srgb, var(--ps-warning) 18%, color-mix(in srgb, var(--ps-piece-purple) 22%, var(--tint))); }
 
-/* Numbers from the puzzle (or typed in) sit on gray; the helper's are in accent type. */
+/* Numbers from the puzzle (or typed in) sit on gray; the solver's are in accent type. */
 .cell.is-given {
   background: var(--ps-surface-3);
   border-color: var(--ps-surface-3);
