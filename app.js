@@ -2,7 +2,7 @@
 (() => {
   "use strict";
   const S = window.Sudoku;
-  const STORAGE_KEY = "sudokusolver";
+  const STORAGE_KEY = "sudoku";
   const HISTORY_LIMIT = 200;
 
   const $ = (id) => document.getElementById(id);
