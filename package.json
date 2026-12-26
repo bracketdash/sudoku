@@ -1,7 +1,7 @@
 {
   "name": "sudoku",
   "private": true,
-  "description": "Stuck on a sudoku? Type it in for the next step and why, or the whole answer. Classic, mini, diagonal and Windoku.",
+  "description": "Play Sudoku, with or without hints, in 9 × 9, 6 × 6 or 4 × 4, or type in a puzzle to get the next step and why, or the whole answer.",
   "scripts": {
     "test": "node --test",
     "stamp": "node tools/stamp.js"

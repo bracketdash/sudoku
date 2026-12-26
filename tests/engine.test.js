@@ -302,7 +302,10 @@ check("and stops where the techniques run out", !S.logicSolve(L9, HARD).solved &
 
 /* ---------- saving ---------- */
 {
-  eq("nothing saved", S.normalize(null), { size: 9, diagonal: false, windows: false, grid: S.emptyGrid(L9), by: S.emptyGrid(L9) });
+  eq("nothing saved", S.normalize(null), { size: 9, diagonal: false, windows: false, grid: S.emptyGrid(L9), by: S.emptyGrid(L9), notes: S.emptyGrid(L9) });
+  const mine = S.normalize({ size: 4, grid: [1, 2, 3, 4, ...new Array(12).fill(0)], by: [0, 1, 2, 7], notes: [0, 0, 0, 0, 6, ...new Array(11).fill(0)] });
+  eq("whose each number is: the puzzle's, the solver's or the player's", mine.by.slice(0, 4), [0, 1, 2, 0]);
+  check("small notes are kept", mine.notes[4] === 6 && S.normalize({ size: 4, notes: [1e9] }).notes.every((v) => v === 0));
   const n = S.normalize({ size: 4, diagonal: 1, windows: true, grid: [1, 5, "2", 3.5, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2], by: [0, 0, 0, 0, 1] });
   eq("a 4 × 4 save, with bad numbers dropped", n.grid, [1, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2]);
   eq("helper marks kept only on numbers", n.by, [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);

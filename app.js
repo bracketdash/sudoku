@@ -1,4 +1,4 @@
-/* Sudoku Solver: the page. The rules, the solver and the hints live in engine.js. */
+/* Sudoku: the page. The rules, the solver and the hints live in engine.js. */
 (() => {
   "use strict";
   const S = window.Sudoku;
@@ -16,12 +16,16 @@
   const diagonalEl = $("diagonal");
   const windowsEl = $("windows");
   const candsEl = $("show-candidates");
+  const modesEl = $("modes");
 
   let state = S.normalize(null);
   let history = Playset.store.history(HISTORY_LIMIT); // earlier states, for Undo
   let analysis = null;   // S.analyze(state)
   let selected = 0;      // the square the number pad types into
   let again = false;     // Auto goes on to another puzzle
+  let hints = true;      // the next step and why, Solve, and what each square could be
+  let setup = false;     // typing in a puzzle, rather than playing it
+  let noting = false;    // the pad makes small notes
 
   /* ---------- saving ---------- */
 
@@ -33,11 +37,13 @@
       history = Playset.store.history(HISTORY_LIMIT, saved.history, S.normalize);
       candsEl.checked = !!saved.showCandidates;
       again = saved.again === true;
+      hints = saved.hints !== false;
+      setup = saved.setup === true;
     } catch (e) { /* a broken save starts fresh */ }
   }
 
   function save() {
-    Playset.store.write(STORAGE_KEY, { state, history: history.list, showCandidates: candsEl.checked, again }); // private mode or full: carry on
+    Playset.store.write(STORAGE_KEY, { state, history: history.list, showCandidates: candsEl.checked, again, hints, setup }); // private mode or full: carry on
   }
 
   /** Replace the state, keeping the old one for Undo. */
@@ -48,17 +54,59 @@
     update();
   }
 
-  function withGrid(grid, by) {
-    return { ...state, grid, by };
+  const withGrid = (grid, by, notes = state.notes) => ({ ...state, grid, by, notes });
+
+  /** Only the puzzle's own numbers. */
+  const clues = () => state.grid.map((v, c) => (state.by[c] ? 0 : v));
+
+  /** The puzzle's answer, if it has just one. Worked out once for each. */
+  let answerFor = "", answer = null;
+  function onlyAnswer() {
+    const grid = clues(), L = S.layout(state.size, state), key = L.key + grid.join("");
+    if (key === answerFor) return answer;
+    answerFor = key;
+    const r = S.solve(L, grid, { limit: 2 });
+    const steps = r.gaveUp ? S.logicSolve(L, grid) : null;
+    answer = steps ? (steps.solved ? steps.grid : null) : r.count === 1 ? r.solution : null;
+    return answer;
+  }
+
+  /** What there is to say: about the puzzle in Set up, and about the game while playing. */
+  function look() {
+    if (setup) return S.analyze({ ...state, grid: clues(), by: null });
+    const right = onlyAnswer();
+    const wrong = right ? state.grid.flatMap((v, c) => (v && state.by[c] && v !== right[c] ? [c] : [])) : [];
+    const a = wrong.length ? { ...S.analyze({ ...state, grid: clues(), by: null }), mode: "wrong", wrong } : S.analyze(state);
+    if (wrong.length) {
+      const clashes = S.conflicts(a.layout, state.grid);
+      if (clashes.length) Object.assign(a, { clashes, title: S.analyze(state).title });
+    }
+    return a;
   }
 
   /** Put `digit` (0 to clear) in `cell`, typed by the person. */
   function put(cell, digit) {
-    if (state.grid[cell] === digit && !state.by[cell]) return;
-    const grid = state.grid.slice(), by = state.by.slice();
+    if (setup) { // the numbers put in while playing go, since they were for another puzzle
+      const grid = clues();
+      if (grid[cell] === digit) return;
+      grid[cell] = digit;
+      change(withGrid(grid, null, null));
+      return;
+    }
+    if (state.grid[cell] && !state.by[cell]) return; // the puzzle's own
+    if (noting && digit) {
+      if (state.grid[cell]) return;
+      const notes = state.notes.slice();
+      notes[cell] ^= 1 << digit;
+      change({ ...state, notes });
+      return;
+    }
+    if (state.grid[cell] === digit && (state.by[cell] === 2 || !digit) && !state.notes[cell]) return;
+    const grid = state.grid.slice(), by = state.by.slice(), notes = state.notes.slice();
     grid[cell] = digit;
-    by[cell] = 0;
-    change(withGrid(grid, by));
+    by[cell] = digit ? 2 : 0;
+    notes[cell] = 0;
+    change(withGrid(grid, by, notes));
   }
 
   /* ---------- the board ---------- */
@@ -117,20 +165,22 @@
 
   function renderBoard() {
     const L = analysis.layout;
-    const { grid, by } = state;
-    const h = analysis.mode === "hint" ? analysis.hint : null;
+    const { by, notes } = state, grid = setup ? clues() : state.grid;
+    const helping = !setup && (hints || auto.on);
+    const h = helping && analysis.mode === "hint" ? analysis.hint : null;
     const zone = new Set(h && h.unit != null ? L.units[h.unit].cells : []);
     const marked = new Set(h ? h.steps.flatMap((s) => s.cells || []) : []);
-    const bad = new Set(analysis.mode === "clash" ? analysis.clashes.flatMap((x) => x.cells) : []);
-    const suspect = new Set(analysis.mode === "none" ? analysis.suspects : []);
-    const cand = candsEl.checked ? S.candidates(L, grid) : null;
+    const bad = new Set(analysis.clashes ? analysis.clashes.flatMap((x) => x.cells) : []);
+    const suspect = new Set(analysis.mode === "none" ? analysis.suspects : helping && analysis.mode === "wrong" ? analysis.wrong : []);
+    const cand = candsEl.checked && hints && !setup ? S.candidates(L, grid) : null;
     const same = grid[selected];
     const across = L.size === 4 ? 2 : 3;
 
     cells.forEach((el, c) => {
       const v = grid[c];
       el.classList.toggle("is-given", !!v && !by[c]);
-      el.classList.toggle("is-solved", !!v && !!by[c]);
+      el.classList.toggle("is-solved", !!v && by[c] === 1);
+      el.classList.toggle("is-mine", !!v && by[c] === 2);
       el.classList.toggle("is-selected", c === selected);
       el.classList.toggle("is-suggested", !!h && h.cell === c);
       el.classList.toggle("is-error", bad.has(c));
@@ -142,13 +192,13 @@
         el.textContent = v;
       } else if (h && h.cell === c) {
         el.innerHTML = `<span class="ghost">${h.digit}</span>`;
-      } else if (cand && cand[c]) {
-        const ds = new Set(S.digitsOf(cand[c]));
+      } else if ((cand && cand[c]) || (!cand && !setup && notes[c])) {
+        const ds = new Set(S.digitsOf(cand ? cand[c] : notes[c]));
         el.innerHTML = `<span class="cands" style="--across:${across}">${Array.from({ length: L.size }, (_, i) => `<i>${ds.has(i + 1) ? i + 1 : ""}</i>`).join("")}</span>`;
       } else {
         el.textContent = "";
       }
-      el.setAttribute("aria-label", `${S.cellName(L, c)}: ${v || "empty"}`);
+      el.setAttribute("aria-label", `${S.cellName(L, c)}: ${v ? `${v}${!setup && !by[c] ? ", given" : ""}` : !setup && notes[c] ? "empty, with notes" : "empty"}`);
       el.tabIndex = c === selected ? 0 : -1;
     });
 
@@ -182,12 +232,18 @@
 
   function renderAdvice() {
     const a = analysis;
+    const quiet = !setup && !hints && !auto.on; // only what the rules say, and that it's done
+    adviceEl.hidden = quiet && !a.clashes && a.mode !== "solved";
     switch (a.mode) {
       case "empty":
-        show("Type in your puzzle", "Tap a square, then a number (or use your keyboard). Or tap Example for one to try.");
+        show("Type in your puzzle", setup ? "Tap a square, then a number (or use your keyboard)." : "Pick Set up to type one in, or tap New puzzle.");
         break;
       case "clash":
         show(a.title, "Change one of the red squares.", { trouble: true });
+        break;
+      case "wrong":
+        if (a.clashes) show(a.title, "Change one of the red squares.", { trouble: true });
+        else show(a.wrong.length === 1 ? "One number isn't right" : `${count(a.wrong.length)} aren't right`, `${a.wrong.length === 1 ? "It's" : "They're"} marked in red.`, { trouble: true });
         break;
       case "none":
         show("This puzzle has no answer",
@@ -196,21 +252,24 @@
           { trouble: true });
         break;
       case "open":
-        show("Keep typing it in", `${count(a.filled)} so far, and more than one answer still fits. Hints start once only one does.`);
+        show(setup ? "Keep typing it in" : "More than one answer fits", `${count(a.filled)} so far, and more than one answer still fits. Hints start once only one does.`);
         break;
       case "unknown":
-        show("Keep typing it in", `${count(a.filled)} so far: too few to check yet.`);
+        show(setup ? "Keep typing it in" : "Too few numbers to check", `${count(a.filled)} so far: too few to check yet.`);
         break;
       case "solved":
-        show("Solved!", a.title);
+        show(state.by.includes(1) || setup ? "Solved!" : "You solved it!", a.title);
         break;
       default:
-        show(a.words.answer, a.words.why, { steps: a.words.steps });
+        if (setup) show("Ready to play", "Only one answer fits. Pick Play to work it out, or tap Solve.");
+        else show(a.words.answer, a.words.why, { steps: a.words.steps });
     }
-    const ready = a.mode === "hint";
-    $("fill").textContent = ready ? `Fill in the ${a.hint.digit}` : a.mode === "solved" ? "Solved" : "Fill it in";
-    $("fill").disabled = !ready || auto.on;
-    $("solve-all").disabled = !ready;
+    const ready = a.mode === "hint", off = a.mode === "wrong";
+    $("fill").hidden = !hints || setup;
+    $("fill").textContent = ready ? `Fill in the ${a.hint.digit}` : off ? `Take ${a.wrong.length === 1 ? "it" : "them"} off` : a.mode === "solved" ? "Solved" : "Fill it in";
+    $("fill").disabled = !(ready || off) || auto.on;
+    $("solve-all").hidden = !hints && !setup;
+    $("solve-all").disabled = !(ready || off);
     adviceEl.classList.toggle("steady", auto.on);
     adviceEl.setAttribute("aria-live", auto.on ? "off" : "polite");
   }
@@ -224,12 +283,19 @@
     $("windows-row").hidden = state.size !== 9;
     document.querySelectorAll(".range").forEach((el) => { el.textContent = `1 to ${state.size}`; });
     $("again").checked = again;
+    $("hints").checked = hints;
+    $("cands-row").hidden = !hints;
+    $("notes").hidden = $("auto").hidden = setup;
+    $("notes").setAttribute("aria-pressed", String(noting));
+    $("paste").hidden = !setup;
+    modesEl.querySelectorAll("[data-mode]").forEach((b) => b.setAttribute("aria-checked", String((b.dataset.mode === "setup") === setup)));
     $("undo").disabled = !history.length;
-    $("clear").disabled = !state.grid.some(Boolean);
+    $("clear").textContent = setup ? "Clear" : "Start over";
+    $("clear").disabled = setup ? !state.grid.some(Boolean) : !state.by.some(Boolean) && !state.notes.some(Boolean);
   }
 
   function update() {
-    analysis = S.analyze(state);
+    analysis = look();
     build();
     renderBoard();
     renderAdvice();
@@ -253,7 +319,16 @@
     put(selected, Number(b.dataset.digit));
   });
 
+  /** Take off the numbers that aren't right. */
+  function takeOff() {
+    const grid = state.grid.slice(), by = state.by.slice();
+    for (const c of analysis.wrong) grid[c] = by[c] = 0;
+    selected = analysis.wrong[0];
+    change(withGrid(grid, by));
+  }
+
   function fill() {
+    if (analysis.mode === "wrong") { takeOff(); return; }
     if (analysis.mode !== "hint") return;
     const { cell, digit } = analysis.hint;
     const grid = state.grid.slice(), by = state.by.slice();
@@ -264,23 +339,26 @@
   }
   $("fill").addEventListener("click", fill);
 
-  function example() {
-    const grid = S.generate(state.size, state);
+  function example(rules = {}) {
+    const next = S.normalize({ ...state, ...rules, grid: null, by: null, notes: null });
+    const grid = S.generate(next.size, next);
     selected = grid.indexOf(0);
-    change({ ...state, grid, by: null });
+    setup = false;
+    change({ ...next, grid });
   }
 
   const auto = Playset.autoplay($("auto"), {
     rate: () => window.AnimationSpeed?.rate() ?? 1,
     step() {
-      if (analysis.mode !== "hint") return undefined; // something's wrong with the puzzle: the advice says what
+      if (analysis.mode !== "hint" && analysis.mode !== "wrong") return undefined; // something's wrong with the puzzle: the advice says what
       fill();
       return analysis.mode === "solved" ? undefined : 420;
     },
     again: () => again && analysis.mode === "solved",
-    restart: example,
+    restart: () => example(),
     pause: 2600,
     onChange(on) {
+      if (on) { setup = false; analysis = look(); }
       if (on && (analysis.mode === "empty" || analysis.mode === "solved")) example();
       else update();
     },
@@ -294,18 +372,19 @@
     if (on) auto.start();
   }
 
-  /** Other rules or another size: Auto, if it's on, takes a new puzzle that fits them. */
-  const setRules = (rules) => {
-    const on = auto.on;
-    renew(() => { change({ ...state, ...rules }); if (on) example(); });
-  };
+  /** Other rules or another size: a new puzzle that fits them, or in Set up, the same one with the new rules. */
+  function setRules(rules) {
+    if (setup) { change({ ...state, grid: clues(), by: null, notes: null, ...rules }); return; }
+    renew(() => example(rules));
+  }
 
   $("solve-all").addEventListener("click", () => {
     auto.stop();
-    if (analysis.mode !== "hint") return;
-    const grid = state.grid.slice(), by = state.by.slice();
-    analysis.solution.forEach((v, c) => { if (!grid[c]) { grid[c] = v; by[c] = 1; } });
-    change(withGrid(grid, by));
+    const right = onlyAnswer();
+    if (!right || analysis.mode === "solved") return;
+    setup = false;
+    const by = state.grid.map((v, c) => (v === right[c] ? state.by[c] : 1));
+    change(withGrid(right.slice(), by, null));
   });
 
   sizesEl.addEventListener("click", (e) => {
@@ -331,11 +410,21 @@
 
   $("clear").addEventListener("click", () => {
     auto.stop();
-    selected = 0;
-    change({ ...state, grid: null, by: null });
+    if (setup) selected = 0;
+    change({ ...state, grid: setup ? null : clues(), by: null, notes: null });
   });
 
-  $("example").addEventListener("click", () => renew(example));
+  modesEl.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-mode]");
+    if (!b || (b.dataset.mode === "setup") === setup) return;
+    auto.stop();
+    setup = !setup;
+    update();
+  });
+  $("hints").addEventListener("change", (e) => { hints = e.target.checked; update(); });
+  $("notes").addEventListener("click", () => { noting = !noting; renderControls(); });
+
+  $("example").addEventListener("click", () => renew(() => example()));
 
   /* ---------- keyboard and pasting ---------- */
 
@@ -351,6 +440,7 @@
       return;
     }
     if (/^[1-9]$/.test(e.key) && Number(e.key) <= state.size) { auto.stop(); put(selected, Number(e.key)); e.preventDefault(); return; }
+    if ((e.key === "n" || e.key === "N") && !setup) { $("notes").click(); return; }
     if (["0", ".", " ", "Backspace", "Delete"].includes(e.key)) {
       if (e.key === " " && e.target.closest && e.target.closest("button:not(.cell)")) return;
       auto.stop();
@@ -367,7 +457,8 @@
         e.preventDefault();
         auto.stop();
         selected = 0;
-        change({ ...state, size, grid, by: null });
+        setup = false;
+        change({ ...state, size, grid, by: null, notes: null });
         return;
       }
     }
@@ -375,5 +466,7 @@
 
   window.SudokuApp = { STORAGE_KEY, get state() { return state; }, get selected() { return selected; }, analysis: null, auto };
   load();
+  if (!state.grid.some(Boolean) && !setup) state = S.normalize({ ...state, grid: S.generate(state.size, state) }); // there's always one to play
+  if (!setup && state.grid[selected]) selected = Math.max(0, state.grid.indexOf(0));
   update();
 })();

@@ -1,4 +1,4 @@
-/* Sudoku Solver: only what's particular to this app.
+/* Sudoku: only what's particular to this app.
    The frame, controls and colors come from Playset (playset.css). */
 
 .lead {
@@ -45,7 +45,7 @@
 .cell.in-window { background: color-mix(in srgb, var(--ps-warning) 22%, var(--tint)); }
 .cell.on-diagonal.in-window { background: color-mix(in srgb, var(--ps-warning) 18%, color-mix(in srgb, var(--ps-piece-purple) 22%, var(--tint))); }
 
-/* Numbers from the puzzle (or typed in) sit on gray; the solver's are in accent type. */
+/* The puzzle's own numbers sit on gray, yours on white; the solver's are in accent type. */
 .cell.is-given {
   background: var(--ps-surface-3);
   border-color: var(--ps-surface-3);
@@ -157,7 +157,7 @@
 /* ---------- the advice ---------- */
 
 #doing { margin-top: var(--ps-space-4); }
-#fill { min-width: 150px; }
+#fill { min-width: 130px; }
 
 /* Room for a hint with a couple of steps, so nothing below jumps about while it plays. */
 .advice.steady { min-height: 170px; }
@@ -195,8 +195,12 @@
 
 /* ---------- rules and tools ---------- */
 
+.modes {
+  margin-top: var(--ps-space-4);
+}
+
 .sizes {
-  margin-top: var(--ps-space-5);
+  margin-top: var(--ps-space-3);
 }
 
 .ps-options {
@@ -216,3 +220,13 @@
 @media (min-width: 960px) {
   #doing { margin-top: 0; }
 }
+
+.cell.is-mine { font-weight: var(--ps-weight-bold); }
+
+/* What's under the pad: the moves, on one line. */
+.moves { flex-wrap: nowrap; gap: 6px; margin: var(--ps-space-3) 0 0; }
+.moves > button { padding-inline: 10px; white-space: nowrap; }
+#notes[aria-pressed="true"] { background: var(--ps-accent-soft); border-color: var(--ps-accent); color: var(--ps-accent); }
+
+/* These set a display of their own, which would beat the hidden attribute. */
+#doing > button[hidden], .moves > button[hidden], .advice[hidden], .paste[hidden] { display: none; }

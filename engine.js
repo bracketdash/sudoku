@@ -520,16 +520,18 @@
 
   /* ---------- saving ---------- */
 
-  /** A clean board state from saved data: { size, diagonal, windows, grid, by }, `by` marking squares the helper filled. */
+  /** A clean board state from saved data: { size, diagonal, windows, grid, by, notes }. `by` says whose each number
+      is: 0 for the puzzle's own, 1 for the solver's, 2 for the player's; `notes` has the small numbers, as bits. */
   function normalize(saved) {
     const s = saved && typeof saved === "object" ? saved : {};
     const size = SIZES[s.size] ? s.size : 9;
     const L = layout(size, s);
     const grid = emptyGrid(L), by = emptyGrid(L);
+    const ok = Array.isArray(s.notes) && s.notes.length === L.cells && s.notes.every((v) => Number.isInteger(v) && v >= 0 && v < 1024);
     if (Array.isArray(s.grid) && s.grid.length === L.cells) {
-      s.grid.forEach((v, i) => { if (Number.isInteger(v) && v >= 1 && v <= size) { grid[i] = v; by[i] = Array.isArray(s.by) && s.by[i] ? 1 : 0; } });
+      s.grid.forEach((v, i) => { if (Number.isInteger(v) && v >= 1 && v <= size) { grid[i] = v; by[i] = Array.isArray(s.by) && (s.by[i] === 1 || s.by[i] === 2) ? s.by[i] : 0; } });
     }
-    return { size, diagonal: L.diagonal, windows: L.windows, grid, by };
+    return { size, diagonal: L.diagonal, windows: L.windows, grid, by, notes: ok ? s.notes.slice() : emptyGrid(L) };
   }
 
   /** Read a puzzle typed or pasted as text: digits for numbers, and 0 . - _ * or spaces between them for blanks. */
