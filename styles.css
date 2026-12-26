@@ -230,3 +230,10 @@
 
 /* These set a display of their own, which would beat the hidden attribute. */
 #doing > button[hidden], .moves > button[hidden], .advice[hidden], .paste[hidden] { display: none; }
+
+/* ---------- staying put ---------- */
+
+/* Room for a long reason, so what's under it doesn't move with every number. */
+@media (min-width: 960px) {
+  .advice { min-height: 214px; }
+}
