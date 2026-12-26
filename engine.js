@@ -1,4 +1,4 @@
-/* Sudoku Solver: the rules, the solver and the step-by-step hints, shared by the page and the tests.
+/* Sudoku: the rules, the solver and the step-by-step hints, shared by the page and the tests.
  *
  * A board is `size` × `size` squares (4, 6 or 9), numbered row by row from 0.
  * A grid is an array of numbers, 0 for an empty square. The rules can add

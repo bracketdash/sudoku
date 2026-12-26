@@ -1,4 +1,4 @@
-// Sudoku Solver engine checks. Run with: npm test, or node tests/engine.test.js
+// Sudoku engine checks. Run with: npm test, or node tests/engine.test.js
 "use strict";
 const S = require("../engine.js");
 const Random = require("playset/utils").random;
