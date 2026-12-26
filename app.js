@@ -348,7 +348,6 @@
   }
 
   const auto = Playset.autoplay($("auto"), {
-    rate: () => window.AnimationSpeed?.rate() ?? 1,
     step() {
       if (analysis.mode !== "hint" && analysis.mode !== "wrong") return undefined; // something's wrong with the puzzle: the advice says what
       fill();
@@ -364,18 +363,10 @@
     },
   });
 
-  /** Change to another puzzle; Auto, if it's on, carries on with it. */
-  function renew(change) {
-    const on = auto.on;
-    auto.stop();
-    change();
-    if (on) auto.start();
-  }
-
   /** Other rules or another size: a new puzzle that fits them, or in Set up, the same one with the new rules. */
   function setRules(rules) {
     if (setup) { change({ ...state, grid: clues(), by: null, notes: null, ...rules }); return; }
-    renew(() => example(rules));
+    auto.renew(() => example(rules));
   }
 
   $("solve-all").addEventListener("click", () => {
@@ -424,7 +415,7 @@
   $("hints").addEventListener("change", (e) => { hints = e.target.checked; update(); });
   $("notes").addEventListener("click", () => { noting = !noting; renderControls(); });
 
-  $("example").addEventListener("click", () => renew(() => example()));
+  $("example").addEventListener("click", () => auto.renew(() => example()));
 
   /* ---------- keyboard and pasting ---------- */
 
