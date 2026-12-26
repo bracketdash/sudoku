@@ -235,5 +235,5 @@
 
 /* Room for a long reason, so what's under it doesn't move with every number. */
 @media (min-width: 960px) {
-  .advice { min-height: 214px; }
+  .advice { min-height: 170px; }
 }
